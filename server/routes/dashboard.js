@@ -52,6 +52,7 @@ import { serializeEvents } from './calendar/helpers.js';
 import { isAdminRequest } from '../middleware/require-admin.js';
 import { moneyReader } from '../services/reward-money.js';
 import { overviewQueryOptions } from '../services/overview-query.ts';
+import { overviewFilters } from '../services/overview-filters.ts';
 
 const log = createLogger('Dashboard');
 
@@ -262,6 +263,9 @@ router.get('/', validateRequest(), (req, res) => {
   const {
     taskCategories, noteCategories, householdAudience, eventsAssignedTo, includeBirthdays, eventsLimit,
   } = options;
+  // Fork: people, priority, tag and "due by today" (services/overview-filters.ts).
+  const filters = overviewFilters(req.query, { userId, display: req.authMethod === 'display' });
+  const assignedTo = filters.eventPeople.length ? { me: eventsAssignedTo, people: filters.eventPeople } : eventsAssignedTo;
   // A paired display reads the task and event parts under the wall rule with or
   // without the parameter (rowReader): the personal answer of a display is the wall
   // too, and audience=household is the wall for every account. Only the task and
@@ -294,7 +298,7 @@ router.get('/', validateRequest(), (req, res) => {
   // Familienkarte steht weiter unten, hinter den Mitgliedern, die sie liest.
   if (allows('calendar')) {
     Object.assign(result, calendarOverviewSlice(d, rowsReader, overviewCtx, {
-      userId, limit: eventsLimit, assignedTo: eventsAssignedTo, includeBirthdays,
+      userId, limit: eventsLimit, assignedTo, includeBirthdays,
       household: householdAudience, calendars: eventCalendars, serialize: serializeForViewer,
     }, runSlice));
   }
@@ -302,7 +306,7 @@ router.get('/', validateRequest(), (req, res) => {
   // Aufgaben (services/tasks-slices.ts): drei Schluessel hier, drei weiter unten,
   // an ihren alten Stellen der Antwort.
   const tasks = allows('tasks')
-    ? tasksOverviewSlice(d, rowsReader, overviewCtx, { categories: taskCategories }, runSlice)
+    ? tasksOverviewSlice(d, rowsReader, overviewCtx, { categories: taskCategories, filter: filters.tasks }, runSlice)
     : null;
   if (tasks) {
     result.urgentTasks = tasks.urgentTasks;

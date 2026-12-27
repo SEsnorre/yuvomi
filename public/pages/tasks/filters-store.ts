@@ -264,7 +264,7 @@ export function getRecentFilters(): TaskFilters[] {
   const stale = state.metaStale;
   const knownCategories = stale.categories ? null : new Set(state.categories.map((c) => c.key));
   const knownTags       = stale.tags       ? null : new Set(state.allTags.map((entry) => entry.tag.toLowerCase()));
-  const knownUsers      = stale.users      ? null : new Set(state.users.map((u) => String(u.id)));
+  const knownUsers      = stale.users      ? null : new Set(['none', ...state.users.map((u) => String(u.id))]);
   // Ersteller bleibt ein Ersteller, auch wenn das Mitglied deaktiviert wurde -
   // `/tasks/meta/options` nennt nur AKTIVE Mitglieder, aber die Aufgaben eines
   // deaktivierten Erstellers stehen weiter mit seiner `created_by`. Dieselbe

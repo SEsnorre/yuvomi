@@ -881,6 +881,12 @@ export function dashboardQuery(config: unknown): string {
   // Einstellung liest. Keine Auswahl steht in keiner Anfrage.
   for (const key of normalizeCalendarSelection(optionsOf('calendar').calendars)) params.append('events_calendar', key);
   for (const key of (optionsOf('tasks').categories as string[] | undefined) ?? []) params.append('tasks_category', key);
+  // Fork: the filters of the options dialog (pages/dashboard/dialogs/filter-options.ts).
+  for (const [widget, key, param] of [
+    ['tasks', 'people', 'tasks_person'], ['tasks', 'priorities', 'tasks_priority'], ['tasks', 'tags', 'tasks_tag'],
+    ['calendar', 'people', 'events_person'],
+  ]) for (const value of (optionsOf(widget)[key] as string[] | undefined) ?? []) params.append(param, String(value));
+  if (optionsOf('tasks').due_today) params.set('tasks_due', 'today');
   for (const id of (optionsOf('notes').categories as Array<string | number> | undefined) ?? []) params.append('notes_category', String(id));
   // Die Listen-Auswahl der Einkaufs-Kachel (#1818). Sie reist wie jede andere
   // Option, ob die Kachel sichtbar ist oder nicht: die Route legt die Auswahl

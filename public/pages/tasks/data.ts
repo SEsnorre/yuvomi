@@ -56,7 +56,8 @@ export function taskQuery(): string {
   // Server sie sonst ausblendet (#688).
   else params.set('archived', '1');
   state.filters.priority.forEach((v) => params.append('priority', v));
-  state.filters.assigned_to.forEach((v) => params.append('assigned_to', v as string));
+  // Fork: "none" is nobody and travels as an option of its own (server/routes/tasks/crud.ts).
+  state.filters.assigned_to.forEach((v) => (v === 'none' ? params.set('unassigned', '1') : params.append('assigned_to', v as string)));
   // Der Server kannte die Achse schon (normalizeCategoryFilter, mehrere Werte
   // ODER-verknuepft); nur das Panel hatte sie nie angeboten (D#1017).
   state.filters.category.forEach((v) => params.append('category', v));

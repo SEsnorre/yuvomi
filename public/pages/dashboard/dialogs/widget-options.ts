@@ -11,6 +11,7 @@ import { loadCalendarSources, loadNoteCategories, loadShoppingLists, loadTaskCat
 import type { CategoryChoice, WasteTypeChoice } from '../customize/options-data.ts';
 import { noteCategoryName, noteCategoryScope } from '../tiles/notes.ts';
 import { widgetLabel } from '../widgets.ts';
+import { filterOptionsSlot, wireFilterOptions } from './filter-options.ts';
 import { draw, fieldDefault } from '../markup.ts';
 import type { WidgetOptions } from '../widgets.ts';
 
@@ -157,6 +158,7 @@ export async function openWidgetOptions(id: string, current: WidgetOptions = {},
           <span>${t('calendar.assignedToMe')}</span>
         </label>
       </fieldset>
+      ${filterOptionsSlot}
       ${/* Erst ab zwei Kalendern eine Wahl: mit einem gaebe es nichts zu
             waehlen, und die Gruppe waere eine Zeile, die nichts aendert. */ nothing}
       ${calendarChoices.length > 1 ? html`
@@ -211,6 +213,7 @@ export async function openWidgetOptions(id: string, current: WidgetOptions = {},
         </label>`) : html`<p class="widget-options__hint">${t('dashboard.noShoppingLists')}</p>`}
       </fieldset>`
     : id === 'tasks' ? html`
+      ${filterOptionsSlot}
       <fieldset class="form-group widget-options__group">
         <legend class="form-label">${t('dashboard.optionTaskCategories')}</legend>
         <p class="widget-options__hint">${t('dashboard.optionTaskCategoriesHint')}</p>
@@ -246,6 +249,7 @@ export async function openWidgetOptions(id: string, current: WidgetOptions = {},
       mount: (panelBody: HTMLElement) => draw(panelBody, optionsForm(body)),
       onClose: () => finish(null),
       onSave(panel) {
+        const readFilters = wireFilterOptions(panel, id, options);
         panel.querySelector('[data-action="cancel"]').addEventListener('click', () => closeModal({ force: true }));
         panel.querySelector('#widget-options-form').addEventListener('submit', (event: Event) => {
           event.preventDefault();
@@ -292,7 +296,7 @@ export async function openWidgetOptions(id: string, current: WidgetOptions = {},
               .map((el) => el.value);
             if (picked.length) next.categories = picked;
           }
-          finish(next);
+          finish(Object.assign(next, readFilters()));
           closeModal({ force: true });
         });
       },

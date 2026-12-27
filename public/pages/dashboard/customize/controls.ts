@@ -84,8 +84,8 @@ export function renderWidgetCustomizeControls(w: WidgetConfig, index = 0, total 
           </button>
         </div>
         ${phoneCustomize ? nothing : renderWidgetSizeMenu(w.id, activeSize)}
-        ${(!phoneCustomize && widgetHasOptions(w.id)) ? renderWidgetOptionsButton(w) : nothing}
-        ${renderWidgetTileMenu(w, index, total, { phoneCustomize })}
+        ${widgetHasOptions(w.id) ? renderWidgetOptionsButton(w) : nothing}
+        ${renderWidgetTileMenu(w, index, total)}
         <button type="button" class="widget-edit-controls__hide" data-widget-hide=${w.id} aria-label=${t('dashboard.customizeHide', { widget: widgetLabel(w.id) })}>
           <i data-lucide="eye-off" aria-hidden="true"></i>
         </button>
@@ -126,9 +126,9 @@ function renderWidgetOptionsButton(w: WidgetConfig) {
     </button>`;
 }
 
-export function renderWidgetTileMenu(w: WidgetConfig, index = 0, total = 1, { phoneCustomize = false } = {}) {
+export function renderWidgetTileMenu(w: WidgetConfig, index = 0, total = 1) {
   const label = widgetLabel(w.id);
-  const hasOptions = !phoneCustomize && widgetHasOptions(w.id);
+  const hasOptions = widgetHasOptions(w.id);
   const items = [
     { action: 'widget-move', icon: 'chevron-up', label: t('dashboard.customizeMoveForward'), disabled: index === 0,
       attrs: { 'data-widget-move': 'up', 'data-widget-id': w.id } },

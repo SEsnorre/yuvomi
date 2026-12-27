@@ -42,6 +42,7 @@ import type { Database, RowReader } from '../authorize/index.ts';
 import type { OverviewContext, SliceGuard } from './tasks-slices.ts';
 import { visibleWhere } from '../authorize/index.ts';
 import * as eventReader from './calendar-event-reader.js';
+import type { EventPeople } from './overview-filters.ts';
 import { notBirthdayEventSql } from './household-modules.js';
 import type { IndexSearchQuery, SearchActor, SearchRow, TableSearchQuery } from './search-text.ts';
 import { SEARCH_LIMIT, firstMatches, pick, withExcerpt } from './search-text.ts';
@@ -72,7 +73,7 @@ export type CalendarOverviewOptions = Readonly<{
   /** How many coming events the tile lists (clampEventLimit: 5, 8 or 12). */
   limit: number;
   /** "Only mine" (`events_scope=mine`): the viewer's id, otherwise null. */
-  assignedTo: number | null;
+  assignedTo: number | EventPeople | null;
   /** `events_birthdays` is not `hide`. */
   includeBirthdays: boolean;
   /** `audience=household`: the wall answer. */

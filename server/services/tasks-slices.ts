@@ -36,6 +36,7 @@ import type { IndexSearchQuery, SearchActor, SearchRow } from './search-text.ts'
 import { SEARCH_LIMIT, withExcerpt } from './search-text.ts';
 import { categoryBindings, taskCategoryWhere, taskScopeWhere } from './task-scope.js';
 import { personAvatarUrlSql } from './person-avatar.js';
+import { taskFilterWhere, type TaskFilter } from './overview-filters.ts';
 import { utcToWall } from '../utils/timezone.js';
 
 /** The one reading of the clock a route hands every slice. */
@@ -52,6 +53,8 @@ export type OverviewContext = Readonly<{
 export type TasksOverviewOptions = Readonly<{
   /** Normalized `tasks_category` filter (normalizeCategoryFilter); empty = all. */
   categories?: readonly string[];
+  /** Fork: people, priority, tag and "due by today". */
+  filter?: TaskFilter;
 }>;
 
 /** The route's error isolation: run `read`, on a throw log `name` and answer `failed`. */
@@ -144,8 +147,10 @@ export function tasksOverviewSlice(
   const userId = actor.userId;
   const taskCategories = [...(options.categories ?? [])];
   const taskCategoryFragment = taskCategoryWhere('t', taskCategories, { named: 'cat' });
-  const taskCategoryAnd = taskCategoryFragment ? ` AND ${taskCategoryFragment}` : '';
-  const taskCategoryBinds = categoryBindings(taskCategories, 'cat');
+  // Fork: the extra filters travel with the category condition, which every block below carries.
+  const extra = taskFilterWhere(options.filter);
+  const taskCategoryAnd = (taskCategoryFragment ? ` AND ${taskCategoryFragment}` : '') + extra.sql;
+  const taskCategoryBinds = { ...categoryBindings(taskCategories, 'cat'), ...extra.binds };
   const taskVisibleSql = taskVisibleWhere(actor, 't');
 
   // Open tasks: ordered in SQL (overdue first, then due date, then priority).

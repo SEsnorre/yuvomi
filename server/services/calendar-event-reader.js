@@ -24,6 +24,7 @@ import {
   householdTimeZone, localToUTC, shiftDateKey, storedToInstantMs, todayKey,
 } from '../utils/timezone.js';
 import { sqlInList } from '../utils/sql-in-list.ts';
+import { eventFitsPeople } from './overview-filters.ts';
 
 // Explicit read projections keep legacy inline attachment bodies out of compact
 // paths. The schema filter keeps focused test fixtures and older upgrade states
@@ -172,9 +173,12 @@ export function expandAndResolveEventRows(database, rows, from, to, options = {}
  * (#814, Begruendung an `matchesAssignment` in getUpcomingEvents). Eine
  * Funktion fuer beide Leser, damit Liste und Wochenstreifen der Uebersicht
  * denselben Satz gleich auslegen. Ohne Filter ist jede Zeile gemeint.
+ * @returns {boolean}
  */
 function isAssignedTo(event, assignedTo) {
   if (!assignedTo) return true;
+  // Fork: the people chosen in the calendar tile (EventPeople, services/overview-filters.ts).
+  if (typeof assignedTo === 'object') return isAssignedTo(event, assignedTo.me) && eventFitsPeople(event, assignedTo.people);
   const assigned = event.assigned_users_json
     ? JSON.parse(event.assigned_users_json)
     : [];

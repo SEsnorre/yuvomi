@@ -867,7 +867,7 @@ test('R14 P2: Telefon-Anpassen blendet Groesse und Optionen aus - sie werden dor
   assert.match(desktop, /widget-edit-controls__size/, 'Desktop: Groessen-Auswahl ist da');
   assert.doesNotMatch(phone, /widget-edit-controls__size/, 'Telefon: Groessen-Auswahl fehlt');
   assert.match(desktop, /data-widget-options/, 'Desktop: Optionen-Eintrag ist da (budget hat Optionen)');
-  assert.doesNotMatch(phone, /data-widget-options/, 'Telefon: Optionen-Eintrag fehlt');
+  assert.match(phone, /data-widget-options/, 'Fork: die Optionen gibt es auch am Telefon (session/phone-options.ts)');
 });
 
 // R14 P12 (Re-Critique 2026-09-28, A8 P3-2): die Uebersicht war der einzige

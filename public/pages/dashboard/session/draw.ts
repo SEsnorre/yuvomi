@@ -11,6 +11,7 @@ import { familyManageHref } from '../tiles/family.ts';
 import { rebuildWall, takeWallFocusIntent } from '../wall/surface.ts';
 import { mergePhoneDisplayCfg } from '../customize/controls.ts';
 import { carryTileSizes, onPhoneStage } from '../tile-grid.ts';
+import { takePhoneOptions } from './phone-options.ts';
 import { setCustomizeFabHidden } from '../fab.ts';
 import { swapContent } from '/utils/content-swap.ts';
 import { createPendingIcons, measurePhoneProgram, replaceProgramSheet } from '../today/program.ts';
@@ -210,6 +211,7 @@ export function installDraw(ses: OverviewSession): void {
         ses.desktopWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
         ses.widgetConfig = (ses.phoneWidgetConfig ?? ses.desktopWidgetConfig).map((w) => ({ ...w }));
         ses.savedWidgetConfig = ses.widgetConfig.map((w) => ({ ...w }));
+        takePhoneOptions(ses);
       }
       ses.focusAfterRebuild = ['#dashboard-customize-cancel'];
       ses.rebuildDashboard(ses.widgetConfig);

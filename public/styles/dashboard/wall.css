@@ -1269,6 +1269,13 @@
   font-size: var(--type-caption);
 }
 
+/* Fork: the filters of the options dialog (dialogs/filter-options.ts), several to a line. */
+.widget-options__filters {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-5);
+}
+
 .widget-options__choice {
   display: flex;
   align-items: center;

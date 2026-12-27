@@ -177,6 +177,7 @@ export function filterSheetGroups() {
     f.status.forEach((v) => parts.push(statusLabels[v] ?? v));
     f.priority.forEach((v) => parts.push(priorityLabels[v] ?? v));
     f.assigned_to.forEach((v) => {
+      if (v === 'none') parts.push(t('calendar.filterUnassigned'));
       const u = state.users.find((user) => user.id === Number(v));
       if (u) parts.push(u.display_name);
     });
@@ -228,6 +229,7 @@ export function filterSheetGroups() {
       html: mine + personChipsHtml({
         filter: 'assigned_to', label: t('tasks.filterGroupPerson'), people: state.users,
         isActive: (u) => hasFilter('assigned_to', String(u.id)),
+        after: [{ value: 'none', label: t('calendar.filterUnassigned'), active: hasFilter('assigned_to', 'none') }],
       }) });
     // Ersteller-Filter (#2451): gleicher Baustein wie bei den Notizen, aber
     // nur wenn die Einstellung an ist (Review: "mit der Einstellung aus

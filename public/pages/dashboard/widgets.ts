@@ -18,6 +18,11 @@ export interface WidgetOptions {
   types?: number[];
   lists?: number[];
   categories?: unknown[];
+  /** Fork: the filters of dialogs/filter-options.ts. */
+  people?: string[];
+  priorities?: string[];
+  tags?: string[];
+  due_today?: boolean;
 }
 
 /** Eine Zeile der Kachelanordnung (`cfg`), gespeichert oder als Standard. */

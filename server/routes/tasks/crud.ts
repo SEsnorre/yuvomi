@@ -516,12 +516,16 @@ export function registerTaskReadRoutes(router: any) {
     }
 
     const assignees = asList(assigned_to).map(Number).filter(Number.isInteger);
+    // Fork: `unassigned=1` adds the tasks of nobody to those of the chosen people. An option of its
+    // own, because `assigned_to` is part of the described API, whose fingerprint most updates change.
+    const nobody = req.query.unassigned === '1'
+      ? 'NOT EXISTS (SELECT 1 FROM task_assignments ta WHERE ta.task_id = t.id)' : '';
     if (assignees.length) {
       const assigneeList = sqlInList(assignees);
-      sql += ` AND EXISTS (SELECT 1 FROM task_assignments ta WHERE ta.task_id = t.id
-                           AND ta.user_id IN (${assigneeList.sql}))`;
+      sql += ` AND (${nobody && `${nobody} OR `}EXISTS (SELECT 1 FROM task_assignments ta WHERE ta.task_id = t.id
+                           AND ta.user_id IN (${assigneeList.sql})))`;
       params.push(assigneeList.param);
-    }
+    } else if (nobody) sql += ` AND ${nobody}`;
     // MEHRERE KATEGORIEN, ODER-verknüpft - dieselbe Regel wie bei Status,
     // Priorität und Person (#671), und seit #814 dasselbe Fragment wie in der
     // Übersicht. Vorher band `?category=a&category=b` das Array von Express in

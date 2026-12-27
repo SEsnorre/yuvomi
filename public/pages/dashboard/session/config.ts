@@ -13,6 +13,7 @@ import { reloadAfterSave } from '/utils/reload-after-save.ts';
 import { confirmModal } from '/components/modal.js';
 import { showToast } from '/utils/toast-show.ts';
 import { customizeHasChanges } from '../customize/overview.ts';
+import { persistWithPhoneOptions } from './phone-options.ts';
 import { childDefaultFor } from '../today/program.ts';
 
 /** Reads the arrangement a page could not read, and loads what it needs. False: nothing was read. */
@@ -152,7 +153,7 @@ export function installConfig(ses: OverviewSession): void {
 
   ses.saveDashboardConfig = async function saveDashboardConfig() {
     try {
-      await ses.persistWidgetConfig(ses.widgetConfig);
+      await persistWithPhoneOptions(ses);
     } catch {
       showToast(t('common.errorGeneric'), 'danger');
     }
