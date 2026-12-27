@@ -3,6 +3,8 @@
 # GET /api/v1/preferences 200
 # GET /api/v1/reminders/pending 200
 # GET /api/v1/tasks/categories 200
+# GET /api/v1/tasks/meta/options 200
+# GET /api/v1/tasks/tags 200
 # GET /api/v1/weather?lang=de 200
 <main data-popover-menus="true" id="component-root">
   <div class="app-page app-page--dashboard dashboard" data-composition="dashboard">
@@ -2617,6 +2619,113 @@
     </div>
     <div class="modal-panel__body">
       <form class="widget-options" id="widget-options-form">
+        <div data-filter-options>
+          <fieldset class="form-group widget-options__group">
+            <legend class="form-label">
+              Person
+            </legend>
+            <div class="widget-options__filters">
+              <label class="widget-options__choice">
+                <input name="filter-people" type="checkbox" value="me">
+                <span>
+                  Mir zugewiesen
+                </span>
+              </label>
+              <label class="widget-options__choice">
+                <input name="filter-people" type="checkbox" value="1">
+                <span>
+                  Admin
+                </span>
+              </label>
+              <label class="widget-options__choice">
+                <input name="filter-people" type="checkbox" value="4">
+                <span>
+                  caregiver
+                </span>
+              </label>
+              <label class="widget-options__choice">
+                <input name="filter-people" type="checkbox" value="3">
+                <span>
+                  child
+                </span>
+              </label>
+              <label class="widget-options__choice">
+                <input name="filter-people" type="checkbox" value="2">
+                <span>
+                  member
+                </span>
+              </label>
+              <label class="widget-options__choice">
+                <input name="filter-people" type="checkbox" value="5">
+                <span>
+                  member_none
+                </span>
+              </label>
+              <label class="widget-options__choice">
+                <input name="filter-people" type="checkbox" value="6">
+                <span>
+                  member_read
+                </span>
+              </label>
+              <label class="widget-options__choice">
+                <input name="filter-people" type="checkbox" value="none">
+                <span>
+                  Nicht zugewiesen
+                </span>
+              </label>
+            </div>
+          </fieldset>
+          <fieldset class="form-group widget-options__group">
+            <legend class="form-label">
+              Priorität
+            </legend>
+            <div class="widget-options__filters">
+              <label class="widget-options__choice">
+                <input name="filter-priorities" type="checkbox" value="urgent">
+                <span>
+                  Dringend
+                </span>
+              </label>
+              <label class="widget-options__choice">
+                <input name="filter-priorities" type="checkbox" value="high">
+                <span>
+                  Hoch
+                </span>
+              </label>
+              <label class="widget-options__choice">
+                <input name="filter-priorities" type="checkbox" value="medium">
+                <span>
+                  Mittel
+                </span>
+              </label>
+              <label class="widget-options__choice">
+                <input name="filter-priorities" type="checkbox" value="low">
+                <span>
+                  Niedrig
+                </span>
+              </label>
+              <label class="widget-options__choice">
+                <input name="filter-priorities" type="checkbox" value="none">
+                <span>
+                  Keine
+                </span>
+              </label>
+            </div>
+          </fieldset>
+          <fieldset class="form-group widget-options__group">
+            <legend class="form-label">
+              Anzeigen
+            </legend>
+            <div class="widget-options__filters">
+              <label class="widget-options__choice">
+                <input name="filter-due_today" type="checkbox" value="yes">
+                <span>
+                  Bis heute fällig
+                </span>
+              </label>
+            </div>
+          </fieldset>
+        </div>
         <fieldset class="form-group widget-options__group">
           <legend class="form-label">
             Welche Kategorien?

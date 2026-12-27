@@ -1,6 +1,7 @@
 # GET /api/v1/auth/me 200
 # GET /api/v1/calendar/calendars 200
 # GET /api/v1/dashboard 200
+# GET /api/v1/family/members 200
 # GET /api/v1/preferences 200
 # GET /api/v1/reminders/pending 200
 # GET /api/v1/weather?lang=de 200
@@ -2634,6 +2635,57 @@
             </span>
           </label>
         </fieldset>
+        <div data-filter-options>
+          <fieldset class="form-group widget-options__group">
+            <legend class="form-label">
+              Personen
+            </legend>
+            <div class="widget-options__filters">
+              <label class="widget-options__choice">
+                <input name="filter-people" type="checkbox" value="1">
+                <span>
+                  Admin
+                </span>
+              </label>
+              <label class="widget-options__choice">
+                <input name="filter-people" type="checkbox" value="4">
+                <span>
+                  caregiver
+                </span>
+              </label>
+              <label class="widget-options__choice">
+                <input name="filter-people" type="checkbox" value="3">
+                <span>
+                  child
+                </span>
+              </label>
+              <label class="widget-options__choice">
+                <input name="filter-people" type="checkbox" value="2">
+                <span>
+                  member
+                </span>
+              </label>
+              <label class="widget-options__choice">
+                <input name="filter-people" type="checkbox" value="5">
+                <span>
+                  member_none
+                </span>
+              </label>
+              <label class="widget-options__choice">
+                <input name="filter-people" type="checkbox" value="6">
+                <span>
+                  member_read
+                </span>
+              </label>
+              <label class="widget-options__choice">
+                <input name="filter-people" type="checkbox" value="none">
+                <span>
+                  Nicht zugewiesen
+                </span>
+              </label>
+            </div>
+          </fieldset>
+        </div>
         <fieldset class="form-group widget-options__group">
           <legend class="form-label">
             Welche Kalender?
