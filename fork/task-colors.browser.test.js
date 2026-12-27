@@ -27,8 +27,9 @@ afterEach(async () => {
 
 after(async () => { await harness?.close(); }, { timeout: 60_000 });
 
-/** Opens the tasks sheet as a member with these saved colours. @param {object} [colors] */
+/** Opens the tasks sheet as a member with these saved colours, in the light theme. @param {object} [colors] */
 async function open(colors = {}) {
+  await sheet.page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
   sheet.answer('GET /preferences', { data: { ...PREFERENCES, module_colors: colors } });
   await sheet.open('/settings/modules/tasks', { role: 'member' });
   // Where the app's own page has the rule that reads the chosen colours.
@@ -61,6 +62,16 @@ test('a member sees their saved tone, and Yuvomi\'s own for the rest', async () 
   assert.equal(await tone('urgent', 'dark'), '#fca5a5');
   assert.equal(await tone('low', 'light'), '#5f5e5a');
   assert.equal(await painted('low'), '#5f5e5a', 'untouched priorities keep their colour');
+});
+
+test('each theme paints its own saved tone', async () => {
+  const colors = { 'third-party-prio-urgent': { light: '#112233', dark: '#ddeeff' } };
+  await open(colors);
+  // The app does this at sign-in, which this page skips.
+  await sheet.page.evaluate(`import('/utils/module-color-overrides.js').then((m) => m.applyModuleColorOverrides(${JSON.stringify(colors)}))`);
+  assert.equal(await painted('urgent'), '#112233');
+  await sheet.page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
+  assert.equal(await painted('urgent'), '#ddeeff');
 });
 
 test('each priority folds open on its own', async () => {

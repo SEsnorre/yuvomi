@@ -18,7 +18,7 @@
   height: 18px;
   padding: 0 var(--space-1);
   border-radius: var(--radius-full, 9999px);
-  background: var(--color-priority-urgent);
+  background: var(--_color-priority-urgent);
   /* Dieselbe Falle wie beim Akzent: --color-priority-urgent ist im Light ein
    * tiefes Rot, im Dark ein helles Rosé. Weiss trug dort 1,90:1 auf der Zahl
    * im Badge. */

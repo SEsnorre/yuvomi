@@ -11,6 +11,7 @@ import { showToast } from '/utils/toast-show.ts';
 import { navigate } from '/shell/navigation.ts';
 import { hidesPrivacyControls } from '/utils/household.ts';
 import type { SettingsRenderParams, SettingsUser } from '/settings/registry.ts';
+import { bindTaskColors, taskColorsSection } from './personal-task-colors.ts';
 
 type ReminderList = {
   accountId: number;
@@ -165,6 +166,7 @@ function renderPage(container: HTMLElement, preferences: Preferences, lists: Rem
         ${targetBody}
       </div>
     </section>
+    ${taskColorsSection(preferences)}
   `);
 }
 
@@ -260,4 +262,5 @@ export async function render(container: HTMLElement, { user }: SettingsRenderPar
   renderPage(container, preferences, lists, user);
   if (lists === null) mountTargetError(container, user);
   bindEvents(container);
+  bindTaskColors(container);
 }

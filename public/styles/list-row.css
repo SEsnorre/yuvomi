@@ -1030,6 +1030,19 @@
 .priority-dot--high   { background-color: var(--color-priority-high); }
 .priority-dot--urgent { background-color: var(--color-priority-urgent); }
 
+/* Fork: each member can set their own priority tones (settings/pages/personal-task-colors.ts).
+ * utils/module-color-overrides.ts sets --module-third-party-prio-*; unset, Yuvomi's own apply. */
+:root {
+  --module-third-party-prio-urgent: var(--_color-priority-urgent);
+  --module-third-party-prio-high: var(--_color-priority-high);
+  --module-third-party-prio-medium: var(--_color-priority-medium);
+  --module-third-party-prio-low: var(--_color-priority-low);
+  --color-priority-urgent: var(--module-third-party-prio-urgent);
+  --color-priority-high: var(--module-third-party-prio-high);
+  --color-priority-medium: var(--module-third-party-prio-medium);
+  --color-priority-low: var(--module-third-party-prio-low);
+}
+
 /* --------------------------------------------------------
    Ablauf-Chip (Dokumente, Inventar-Fristen)
    Aus documents.css hierher (Critique 2026-09-26): die Inventarzeile zeigt
