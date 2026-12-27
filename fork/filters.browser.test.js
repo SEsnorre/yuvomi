@@ -239,3 +239,21 @@ test('Phone: a refused save keeps the edit, and the next one goes through', asyn
   assert.deepEqual(optionsOf((await app.preferences()).dashboard_widgets, 'tasks'), { categories: ['household'], people: ['none'] });
   await app.page.close();
 });
+
+test('Phone: cancelling the edit discards the filter', async () => {
+  const app = await start('mobile');
+  await edit(app);
+  const before = await app.preferences();
+  await openOptions(app, 'tasks');
+  await app.click(`${FORM} [name="filter-people"][value="none"]`);
+  await saveOptions(app);
+  await app.click('#dashboard-customize-cancel');
+  await app.click('#confirm-modal-ok');
+  await app.page.waitForFunction(() => !document.querySelector('#dashboard-widget-grid .widget-wrapper--editing'));
+  const after = await app.preferences();
+  assert.deepEqual([after.dashboard_widgets, after.dashboard_widgets_phone], [before.dashboard_widgets, before.dashboard_widgets_phone]);
+  await app.click('#dashboard-customize-btn');
+  await openOptions(app, 'tasks');
+  assert.deepEqual(await ticked(app), ['task-category=household'], 'the next edit starts without it');
+  await app.page.close();
+});
