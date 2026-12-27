@@ -1,0 +1,180 @@
+name: Fork Update
+
+# Every night: merge the newest release of the original project on a branch, test it, and
+# move main there only if everything is green. fork-deploy.yml takes it from there.
+# A problem opens an issue; the release is tried again once that issue is closed.
+#
+# The jobs in the environment "deploy" hold the key that can push. They run git and gh
+# only, never code of the application.
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: fork-update
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    name: Merge the newest release
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    environment: deploy
+    permissions:
+      contents: read
+      issues: read
+    timeout-minutes: 15
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      state: ${{ steps.merge.outputs.state }}
+      branch: ${{ steps.merge.outputs.branch }}
+      commit: ${{ steps.merge.outputs.commit }}
+      files: ${{ steps.merge.outputs.files }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Find the newest release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag=$(gh api repos/ulsklyc/yuvomi/releases/latest --jq .tag_name)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          open=$(gh issue list --state open --limit 200 --json title --jq '.[].title')
+          if grep -qxF "Update to $tag failed" <<< "$open"; then
+            echo "::notice::$tag failed before and its issue is still open. Close it to try again."
+          else
+            echo 'try=yes' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Merge it on a branch
+        id: merge
+        if: ${{ steps.release.outputs.try == 'yes' }}
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: bash fork/merge-release.sh "$TAG" https://github.com/ulsklyc/yuvomi.git
+
+      - name: Set up the deploy key
+        if: ${{ steps.merge.outputs.state == 'merged' }}
+        env:
+          DEPLOY_KEY: ${{ secrets.FORK_DEPLOY_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: git show origin/main:fork/git-ssh.sh | bash
+
+      # --force: the branch belongs to this workflow and may be left over from an earlier try.
+      - name: Push the branch
+        if: ${{ steps.merge.outputs.state == 'merged' }}
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+          BRANCH: ${{ steps.merge.outputs.branch }}
+        run: |
+          set -euo pipefail
+          git push --quiet --force "git@github.com:$GITHUB_REPOSITORY.git" "refs/heads/$BRANCH" "refs/tags/$TAG"
+
+  test:
+    name: Test (${{ matrix.workflow }})
+    needs: merge
+    if: ${{ needs.merge.outputs.state == 'merged' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        workflow: [ci.yml, fork-checks.yml]
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Wait until it is green
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          GRACE_SECONDS: '0'
+          WORKFLOW: ${{ matrix.workflow }}
+          BRANCH: ${{ needs.merge.outputs.branch }}
+          COMMIT: ${{ needs.merge.outputs.commit }}
+        run: bash fork/wait-for-green.sh "$WORKFLOW" "$BRANCH" "$COMMIT"
+
+  finish:
+    name: Move main to the tested commit
+    needs: [merge, test]
+    runs-on: ubuntu-latest
+    environment: deploy
+    permissions:
+      contents: read
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Set up the deploy key
+        env:
+          DEPLOY_KEY: ${{ secrets.FORK_DEPLOY_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash fork/git-ssh.sh
+
+      # Without --force: if main has moved on meanwhile, this is refused and nothing is lost.
+      - name: Push
+        env:
+          BRANCH: ${{ needs.merge.outputs.branch }}
+          COMMIT: ${{ needs.merge.outputs.commit }}
+        run: |
+          set -euo pipefail
+          git fetch --quiet --no-tags origin "$BRANCH"
+          git push "git@github.com:$GITHUB_REPOSITORY.git" "$COMMIT:refs/heads/main"
+          git push --quiet "git@github.com:$GITHUB_REPOSITORY.git" --delete "refs/heads/$BRANCH"
+
+  report:
+    name: Report a problem
+    needs: [merge, test, finish]
+    if: ${{ always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.merge.outputs.state == 'conflict') }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    timeout-minutes: 5
+
+    steps:
+      - name: Open an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.merge.outputs.tag }}
+          FILES: ${{ needs.merge.outputs.files }}
+          TESTS: ${{ needs.test.result }}
+          FINISH: ${{ needs.finish.result }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          if [ -n "$FILES" ]; then
+            reason="Yuvomi changed the same lines as this fork. Merge $TAG into main by hand. Files: $FILES"
+          elif [ "$TESTS" = failure ] || [ "$TESTS" = cancelled ]; then
+            reason="The merged version did not pass the tests. The run names the red one."
+          elif [ "$FINISH" = failure ]; then
+            reason='The tests were green, but main could not be moved. Usually it got a new commit meanwhile.'
+          else
+            reason='The update could not be prepared.'
+          fi
+          printf '%s\n\n%s\n\nThe server keeps its version. Close this issue to try again the next night.\n' "$reason" "$RUN" \
+            | gh issue create --title "Update to ${TAG:-the next release} failed" --body-file -

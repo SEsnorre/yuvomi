@@ -1,0 +1,155 @@
+name: Fork Deploy
+
+# Every commit on main: once it is green, build the image and write its version into the
+# compose file of the stack. Portainer watches that repository and redeploys.
+# The variable DEPLOY_ENABLED switches the last step off and on.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+# A build that has begun is finished; of several waiting commits only the newest is built.
+concurrency:
+  group: fork-deploy
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/sesnorre/yuvomi
+
+jobs:
+  test:
+    name: Test (${{ matrix.workflow }})
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      contents: read
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        workflow: [ci.yml, fork-checks.yml]
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # An update was already tested on its branch, under the same commit.
+      - name: Wait until it is green
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          WORKFLOW: ${{ matrix.workflow }}
+          COMMIT: ${{ github.sha }}
+        run: bash fork/wait-for-green.sh "$WORKFLOW" main "$COMMIT"
+
+  image:
+    name: Build and publish the image
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    timeout-minutes: 45
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Name the version
+        id: version
+        run: echo "tag=$(jq -r .version package.json)-${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.version.outputs.tag }}
+            ${{ env.IMAGE }}:latest
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          build-args: APP_BUILD_REVISION=${{ github.sha }}
+
+  deploy:
+    name: Hand it to Portainer
+    needs: image
+    if: ${{ vars.DEPLOY_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    environment: deploy
+    permissions:
+      contents: read
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the deploy key
+        env:
+          DEPLOY_KEY: ${{ secrets.STACKS_DEPLOY_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash fork/git-ssh.sh
+
+      - name: Write the version into the stack
+        env:
+          TAG: ${{ needs.image.outputs.tag }}
+          STACKS_REPO: ${{ secrets.STACKS_REPO }}
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            rm -rf "$RUNNER_TEMP/stacks"
+            git clone --quiet --depth 1 "git@github.com:$STACKS_REPO.git" "$RUNNER_TEMP/stacks"
+            bash fork/set-image.sh "$RUNNER_TEMP/stacks/yumovi/docker-compose.yml" "$IMAGE" "$TAG"
+            if git -C "$RUNNER_TEMP/stacks" diff --quiet; then
+              echo "The stack already uses $TAG"
+              exit 0
+            fi
+            git -C "$RUNNER_TEMP/stacks" \
+              -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit --quiet --all --message "Deploy Yuvomi $TAG"
+            if git -C "$RUNNER_TEMP/stacks" push --quiet; then
+              exit 0
+            fi
+            echo "Attempt $attempt was refused"
+            sleep 5
+          done
+          exit 1
+
+  report:
+    name: Report a problem
+    needs: [test, image, deploy]
+    if: ${{ always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    timeout-minutes: 5
+
+    steps:
+      - name: Open an issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NAME: ${{ needs.image.outputs.tag || github.sha }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          printf '%s\n\nThe server keeps its version. After fixing the cause, run the workflow again or push to main.\n' "$RUN" \
+            | gh issue create --title "Deploy of $NAME failed" --body-file -
