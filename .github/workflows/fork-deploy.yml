@@ -1,7 +1,7 @@
 name: Fork Deploy
 
-# Every commit on main: once it is green, build the image and write its version into the
-# compose file of the stack. Portainer watches that repository and redeploys.
+# Every commit on main: once it is green, build the image and publish the compose file with
+# its version on the branch "live". Portainer watches that branch and redeploys.
 # The variable DEPLOY_ENABLED switches the last step off and on.
 
 on:
@@ -93,9 +93,8 @@ jobs:
     needs: image
     if: ${{ vars.DEPLOY_ENABLED == 'true' }}
     runs-on: ubuntu-latest
-    environment: deploy
     permissions:
-      contents: read
+      contents: write
     timeout-minutes: 10
 
     steps:
@@ -103,36 +102,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up the deploy key
+      - name: Publish the compose file
         env:
-          DEPLOY_KEY: ${{ secrets.STACKS_DEPLOY_KEY }}
           GH_TOKEN: ${{ github.token }}
-        run: bash fork/git-ssh.sh
-
-      - name: Write the version into the stack
-        env:
           TAG: ${{ needs.image.outputs.tag }}
-          STACKS_REPO: ${{ secrets.STACKS_REPO }}
         run: |
-          set -euo pipefail
-          for attempt in 1 2 3; do
-            rm -rf "$RUNNER_TEMP/stacks"
-            git clone --quiet --depth 1 "git@github.com:$STACKS_REPO.git" "$RUNNER_TEMP/stacks"
-            bash fork/set-image.sh "$RUNNER_TEMP/stacks/yumovi/docker-compose.yml" "$IMAGE" "$TAG"
-            if git -C "$RUNNER_TEMP/stacks" diff --quiet; then
-              echo "The stack already uses $TAG"
-              exit 0
-            fi
-            git -C "$RUNNER_TEMP/stacks" \
-              -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-              commit --quiet --all --message "Deploy Yuvomi $TAG"
-            if git -C "$RUNNER_TEMP/stacks" push --quiet; then
-              exit 0
-            fi
-            echo "Attempt $attempt was refused"
-            sleep 5
-          done
-          exit 1
+          gh auth setup-git
+          bash fork/publish-stack.sh "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$TAG"
 
   report:
     name: Report a problem

@@ -1,0 +1,6 @@
+
+# Added by the fork: Yuvomi runs in the network of the tunnel, which exists already.
+networks:
+  default:
+    name: tunnel
+    external: true
