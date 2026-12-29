@@ -108,7 +108,7 @@ jobs:
           TAG: ${{ needs.image.outputs.tag }}
         run: |
           gh auth setup-git
-          bash fork/publish-stack.sh "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$TAG"
+          bash fork/publish-stack.sh "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$TAG" "$GITHUB_SHA"
 
   report:
     name: Report a problem

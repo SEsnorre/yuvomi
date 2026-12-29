@@ -52,7 +52,8 @@ jobs:
           set -euo pipefail
           tag=$(gh api repos/ulsklyc/yuvomi/releases/latest --jq .tag_name)
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          open=$(gh issue list --state open --limit 200 --json title --jq '.[].title')
+          # Only this workflow's own issues count: anyone can open one in a public repository.
+          open=$(gh issue list --app github-actions --state open --limit 200 --json title --jq '.[].title')
           if grep -qxF "Update to $tag failed" <<< "$open"; then
             echo "::notice::$tag failed before and its issue is still open. Close it to try again."
           else
@@ -142,7 +143,8 @@ jobs:
           set -euo pipefail
           git fetch --quiet --no-tags origin "$BRANCH"
           git push "git@github.com:$GITHUB_REPOSITORY.git" "$COMMIT:refs/heads/main"
-          git push --quiet "git@github.com:$GITHUB_REPOSITORY.git" --delete "refs/heads/$BRANCH"
+          git push --quiet "git@github.com:$GITHUB_REPOSITORY.git" --delete "refs/heads/$BRANCH" \
+            || echo "::warning::main was moved, but the branch $BRANCH could not be deleted."
 
   report:
     name: Report a problem

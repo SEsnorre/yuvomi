@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Publishes the compose file Portainer deploys: fork/publish-stack.sh <repository address> <version>
+# Publishes the compose file Portainer deploys:
+#
+#   fork/publish-stack.sh <repository address> <version> <commit it was built from>
 #
 # It is Yuvomi's own compose file with this fork's image and fork/stack-network.yml, so new
 # settings arrive with the updates. It goes to the branch "live", where nothing else is.
 set -euo pipefail
 
-address=$1 tag=$2 branch=live
+address=$1 tag=$2 commit=$3 branch=live
 source=docs/docker-compose.portainer.yml
 [[ "$tag" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9a-f]{7}$ ]] || { echo "Not an image version: '$tag'" >&2; exit 1; }
 
@@ -13,6 +15,13 @@ original='^    image: ghcr\.io/ulsklyc/yuvomi:latest$'
 count=$(grep -c '^ *image:' "$source" || true)
 [ "$count" = 1 ] && grep -q "$original" "$source" || { echo "$source: expected Yuvomi's image and no other" >&2; exit 1; }
 ! grep -qE '^( {4})?networks:' "$source" || { echo "$source: has networks of its own now" >&2; exit 1; }
+
+# An old run started again must not replace a newer version: the database may be newer too.
+head=$(git ls-remote --exit-code --heads "$address" refs/heads/main | cut -f1) || { echo "Cannot reach the repository" >&2; exit 1; }
+if [ "$head" != "$commit" ]; then
+  echo "main has moved on: its newest commit is deployed instead of $tag"
+  exit 0
+fi
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

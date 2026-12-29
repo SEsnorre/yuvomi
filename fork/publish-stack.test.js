@@ -18,7 +18,7 @@ const TAG = '2.0.0-abcdef1';
 /**
  * A checkout of the fork with this compose file, and the repository it publishes to.
  * @param {string} compose
- * @param {(world: { root: string, target: string, publish: (tag?: string, address?: string) => number | null, git: (...args: string[]) => string, live: () => string }) => void} body
+ * @param {(world: { root: string, target: string, publish: (tag?: string, address?: string, commit?: string) => number | null, head: string, git: (...args: string[]) => string, live: () => string }) => void} body
  */
 function world(compose, body) {
   const root = mkdtempSync(join(tmpdir(), 'fork-stack-'));
@@ -30,11 +30,18 @@ function world(compose, body) {
     mkdirSync(join(checkout, 'fork'));
     for (const name of ['publish-stack.sh', 'stack-network.yml']) cpSync(join(ROOT, 'fork', name), join(checkout, 'fork', name));
     writeFileSync(join(checkout, SOURCE), compose);
+    // What main holds there; a deployment belongs to one commit of it.
+    execFileSync('git', ['init', '--quiet', '--initial-branch=main', join(root, 'main')]);
+    const main = (/** @type {string[]} */ ...args) => execFileSync('git', ['-C', join(root, 'main'), '-c', 'user.name=t', '-c', 'user.email=t@example.test', ...args], { encoding: 'utf8' }).trim();
+    main('commit', '--quiet', '--allow-empty', '--message', 'main');
+    main('push', '--quiet', target, 'main');
+    const head = main('rev-parse', 'HEAD');
     const git = (/** @type {string[]} */ ...args) => execFileSync('git', ['--git-dir', target, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     body({
       root,
       target,
-      publish: (tag = TAG, address = target) => spawnSync('bash', ['fork/publish-stack.sh', address, tag], { cwd: checkout, encoding: 'utf8' }).status,
+      head,
+      publish: (tag = TAG, address = target, commit = head) => spawnSync('bash', ['fork/publish-stack.sh', address, tag, commit], { cwd: checkout, encoding: 'utf8' }).status,
       git,
       live: () => `${git('show', 'live:docker-compose.yml')}\n`,
     });
@@ -76,6 +83,16 @@ test('the next version is a commit on top, the same version is none', () => {
     assert.equal(git('rev-list', '--count', 'live'), '2');
     assert.equal(git('log', '-1', '--format=%s', 'live'), 'Deploy Yuvomi 2.1.0-1234567');
     assert.match(live(), /yuvomi:2\.1\.0-1234567$/m);
+  });
+});
+
+// "Re-run failed jobs" on an old run must not put an older version over a newer one.
+test('a deployment main has moved on from publishes nothing', () => {
+  world(ORIGINAL, ({ publish, git, live, head }) => {
+    assert.equal(publish('1.9.0-0000000', undefined, head.replace(/^./, (c) => (c === '0' ? '1' : '0'))), 0);
+    untouched(git);
+    assert.equal(publish(), 0);
+    assert.match(live(), /yuvomi:2\.0\.0-abcdef1$/m);
   });
 });
 

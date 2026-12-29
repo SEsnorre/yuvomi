@@ -169,10 +169,17 @@ test('a birthday that came back from another calendar stays as well', async () =
 });
 
 test('on a wall there is no "me": the filter falls away instead of hiding everything', async () => {
-  assert.deepEqual(await tasks('tasks_person=me&audience=household'), ALL_TASKS);
+  const mine = ['me', 'none', String(BEN)];
+  const everyChoice = [mine.slice(0, 1), mine.slice(0, 2), mine];
+  const asked = (/** @type {string} */ key, /** @type {string[]} */ people) => people.map((id) => `${key}=${id}`).join('&');
+  for (const people of everyChoice) {
+    assert.deepEqual(await tasks(`${asked('tasks_person', people)}&audience=household`), ALL_TASKS, people.join());
+    assert.deepEqual(await events(`${asked('events_person', people)}&audience=household`), ALL_EVENTS, people.join());
+  }
+  assert.deepEqual(await tasks('tasks_person=none&audience=household'), ['for nobody'], 'without "me" the filter counts');
   method = 'display';
   try {
-    assert.deepEqual(await tasks('tasks_person=me'), ALL_TASKS);
+    for (const people of everyChoice) assert.deepEqual(await tasks(asked('tasks_person', people)), ALL_TASKS, people.join());
   } finally {
     method = 'session';
   }

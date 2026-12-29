@@ -74,6 +74,21 @@ test('each theme paints its own saved tone', async () => {
   assert.equal(await painted('urgent'), '#ddeeff');
 });
 
+// The add-on this page replaces writes "initial" for every priority without a colour of its own.
+test('a colour that was cleared falls back to Yuvomi\'s own', async () => {
+  await open();
+  await sheet.page.evaluate(() => document.documentElement.style.setProperty('--module-third-party-prio-low', 'initial'));
+  const background = await sheet.page.evaluate(() => {
+    const dot = document.createElement('i');
+    dot.className = 'priority-dot priority-dot--low';
+    document.body.append(dot);
+    const { backgroundColor } = getComputedStyle(dot);
+    dot.remove();
+    return backgroundColor;
+  });
+  assert.equal(background, 'rgb(95, 94, 90)');
+});
+
 test('each priority folds open on its own', async () => {
   await open();
   assert.equal((await sheet.see('#priority-color-high-panel')).shown, false);

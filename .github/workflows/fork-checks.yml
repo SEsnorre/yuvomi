@@ -86,7 +86,7 @@ jobs:
           REVISION: ${{ github.sha }}
         run: docker build --build-arg "APP_BUILD_REVISION=$REVISION" --tag new .
 
-      - name: Update from the version in use
+      - name: Update from the version in use, and go back
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -101,7 +101,7 @@ jobs:
           fi
 
           start() { # <name> <image>: starts it on the shared volume and waits until it answers
-            docker run --detach --name "$1" --volume trial:/data --publish 3000:3000 "$2" > /dev/null
+            docker run --detach --name "$1" --volume trial:/data --volume backups:/backups --publish 3000:3000 "$2" > /dev/null
             for _ in $(seq 60); do
               if curl --silent --fail --output /dev/null http://localhost:3000/health; then
                 echo "$2 answers"
@@ -114,13 +114,29 @@ jobs:
             return 1
           }
 
+          in_db() { # <container> <statement on the opened database `db`>
+            docker exec "$1" node --import ./server/utils/load-secrets-readonly.js \
+              -e "import('./server/db.js').then(async (db) => { $2; process.exit(0); })"
+          }
+
           start old "$old"
+          in_db old "await db.backupToFile('/backups/before.db')"
           docker stop --time 30 old > /dev/null
           start new new
           sleep 30
           curl --silent --show-error --fail http://localhost:3000/health
           test "$(docker inspect --format '{{.RestartCount}} {{.State.Running}}' new)" = '0 true'
           docker logs --tail 20 new
+
+          # Going back as in fork/README.md, from a database only a newer version can open.
+          in_db new "db.get().prepare(\"INSERT INTO schema_migrations (version, description) VALUES (999999, 'newer')\").run(); await db.backupToFile('/backups/after.db')"
+          if CONTAINER=new bash fork/go-back.sh "$old" after.db; then
+            echo '::error::The older version should have refused the newer database'
+            exit 1
+          fi
+          curl --silent --show-error --fail http://localhost:3000/health
+          CONTAINER=new bash fork/go-back.sh "$old" before.db
+          start back "$old"
 
   changes:
     name: Own changes

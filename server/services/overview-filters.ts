@@ -44,11 +44,15 @@ export function peopleOrNobody(ids: readonly number[]): { sql: string; params: s
 /** Reads the filters from `req.query`; anything that is not a filter is ignored. */
 export function overviewFilters(query: OverviewQuery, viewer: OverviewViewer): { tasks: TaskFilter; eventPeople: string[] } {
   const q = query ?? {};
-  // A wall is nobody in particular: "me" falls away there, as for `events_scope=mine`.
-  const me = viewer.display || asksHouseholdAudience(q) ? '' : String(viewer.userId);
-  const people = (raw: unknown): string[] => normalizeCategoryFilter(raw)
-    .map((id: string) => (id === 'me' ? me : id))
-    .filter((id: string) => id === NOBODY || /^[1-9]\d{0,14}$/.test(id));
+  // A wall is nobody in particular. A choice with "me" falls away there as a whole, as for
+  // `events_scope=mine`: "me or nobody" without "me" would hide everyone's tasks.
+  const wall = viewer.display || asksHouseholdAudience(q);
+  const people = (raw: unknown): string[] => {
+    const ids: string[] = normalizeCategoryFilter(raw);
+    if (wall && ids.includes('me')) return [];
+    return ids.map((id) => (id === 'me' ? String(viewer.userId) : id))
+      .filter((id) => id === NOBODY || /^[1-9]\d{0,14}$/.test(id));
+  };
   return {
     tasks: {
       people: people(q.tasks_person),
