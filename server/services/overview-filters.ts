@@ -6,10 +6,11 @@
  * Kept apart from overview-query.ts, tasks-slices.ts and calendar-event-reader.js, which only
  * call in here, so that updates of the original project seldom touch the same lines.
  *
- * Dependencies: services/task-scope.js, authorize/index.ts. Erasable TS syntax only.
+ * Dependencies: services/task-scope.js, utils/sql-in-list.ts, authorize/index.ts. Erasable TS syntax only.
  */
 
 import { normalizeCategoryFilter } from './task-scope.js';
+import { sqlInList } from '../utils/sql-in-list.ts';
 import { asksHouseholdAudience } from '../authorize/index.ts';
 import type { OverviewQuery, OverviewViewer } from './overview-query.ts';
 
@@ -27,6 +28,18 @@ export type TaskFilter = Readonly<{
 
 /** Appointments of these people, within "only mine" (`me`) if that is on too. */
 export type EventPeople = Readonly<{ me: number | null; people: readonly string[] }>;
+
+/**
+ * The task list's condition for tasks of these people or of nobody. It travels as `unassigned=1`
+ * and not as a value of `assigned_to`, which is part of the described API: most updates change
+ * the fingerprint of that description.
+ */
+export function peopleOrNobody(ids: readonly number[]): { sql: string; params: string[] } {
+  const assigned = 'SELECT 1 FROM task_assignments fa WHERE fa.task_id = t.id';
+  if (!ids.length) return { sql: ` AND NOT EXISTS (${assigned})`, params: [] };
+  const list = sqlInList(ids);
+  return { sql: ` AND (NOT EXISTS (${assigned}) OR EXISTS (${assigned} AND fa.user_id IN (${list.sql})))`, params: [list.param] };
+}
 
 /** Reads the filters from `req.query`; anything that is not a filter is ignored. */
 export function overviewFilters(query: OverviewQuery, viewer: OverviewViewer): { tasks: TaskFilter; eventPeople: string[] } {

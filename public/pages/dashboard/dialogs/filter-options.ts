@@ -9,7 +9,7 @@
 import { html, nothing } from 'lit-html';
 import { api } from '/api.js';
 import { t } from '/i18n.js';
-import { swapFieldsKeepingDirtyBase } from '/components/modal.js';
+import { swapFieldsKeepingDirtyBase } from '/components/modal/index.ts';
 import { draw } from '/utils/lit-draw.ts';
 import type { WidgetOptions } from '../widgets.ts';
 

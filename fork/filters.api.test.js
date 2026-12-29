@@ -102,6 +102,13 @@ test('the task list knows "nobody", alone and together with a person', async () 
   assert.deepEqual(await list(''), ALL_TASKS);
 });
 
+test('the counts of the statistics follow "nobody" too', async () => {
+  const open = async (/** @type {string} */ query) => (await getJson(`/tasks/stats?${query}`)).data.counts.open;
+  assert.equal(await open(''), 3);
+  assert.equal(await open('unassigned=1'), 1);
+  assert.equal(await open(`unassigned=1&assigned_to=${BEN}`), 2);
+});
+
 test('the task list still refuses what is no person', async () => {
   for (const value of ['abc', '0', '-1', 'none']) assert.equal((await request(`/tasks?assigned_to=${value}`)).status, 400, value);
 });
@@ -144,6 +151,21 @@ test('the overview filters appointments by person and keeps birthdays', async ()
   assert.deepEqual(await events(`events_person=${BEN}&events_person=none`), ['with Ben', 'with nobody', 'Birthday']);
   assert.deepEqual(await events(`events_person=${BEN}&events_scope=mine`), [], 'both have to fit');
   assert.deepEqual(await events(`events_person=${ANNA}&events_birthdays=hide`), ['with Anna']);
+});
+
+test('a birthday that came back from another calendar stays as well', async () => {
+  const series = addEvent('Birthday of Opa', [], '13');
+  const moved = addEvent('Opa, moved', [], '14');
+  const birthday = insert('INSERT INTO birthdays (name, birth_date, created_by, calendar_event_id) VALUES (?, ?, ?, ?)', 'Opa', '1948-10-29', ANNA, series);
+  const imported = db.prepare("UPDATE calendar_events SET external_source = 'apple', external_calendar_id = ? WHERE id = ?");
+  imported.run('opa', series);
+  imported.run('opa::20261029', moved);
+  try {
+    assert.deepEqual(await events(`events_person=${ANNA}`), ['with Anna', 'Birthday', 'Birthday of Opa', 'Opa, moved']);
+  } finally {
+    db.prepare('DELETE FROM birthdays WHERE id = ?').run(birthday);
+    db.prepare('DELETE FROM calendar_events WHERE id IN (?, ?)').run(series, moved);
+  }
 });
 
 test('on a wall there is no "me": the filter falls away instead of hiding everything', async () => {
