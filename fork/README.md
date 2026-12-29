@@ -44,4 +44,6 @@ one,** otherwise Yuvomi starts empty.
 
 - Never edit Yuvomi's workflow files or `server/openapi/`: they change with nearly every release.
 - Put logic into files of its own and mark the small hooks in Yuvomi's code with "Fork:".
+- Keep Yuvomi's release tags (`v…`) out of this repository. With one, Yuvomi's changelog check
+  fails as soon as an update skips a release; without any, it leaves itself out.
 - Draw page snapshots with `fork-snapshots.yml`, not on your own computer.

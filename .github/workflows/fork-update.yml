@@ -74,14 +74,12 @@ jobs:
         run: git show origin/main:fork/git-ssh.sh | bash
 
       # --force: the branch belongs to this workflow and may be left over from an earlier try.
+      # The release tag stays out of this repository (fork/README.md, "Rules for changes").
       - name: Push the branch
         if: ${{ steps.merge.outputs.state == 'merged' }}
         env:
-          TAG: ${{ steps.release.outputs.tag }}
           BRANCH: ${{ steps.merge.outputs.branch }}
-        run: |
-          set -euo pipefail
-          git push --quiet --force "git@github.com:$GITHUB_REPOSITORY.git" "refs/heads/$BRANCH" "refs/tags/$TAG"
+        run: git push --quiet --force "git@github.com:$GITHUB_REPOSITORY.git" "refs/heads/$BRANCH"
 
   test:
     name: Test (${{ matrix.workflow }})
