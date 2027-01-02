@@ -39,7 +39,7 @@
 
 services:
   yuvomi:
-    image: ghcr.io/sesnorre/yuvomi:2.104.0-982f68d
+    image: ghcr.io/sesnorre/yuvomi:2.105.0-b326a45
     container_name: yuvomi
     restart: unless-stopped
     ports:
